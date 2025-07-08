@@ -41,3 +41,6 @@ require (
 	golang.org/x/text v0.28.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20250804133106-a7a43d27e69b // indirect
 )
+
+// Using a patched Anapaya branch: a80f279-patched
+replace github.com/openconfig/goyang => github.com/Anapaya/goyang v0.0.0-20260601044919-b921b074281a

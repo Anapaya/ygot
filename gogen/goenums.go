@@ -28,7 +28,7 @@ import (
 // type (identityref or enumeration) suitable for Go code generation.
 type goEnumeratedType struct {
 	Name       string
-	CodeValues map[int64]string
+	CodeValues map[int64]enumValue
 	YANGValues map[int64]ygot.EnumDefinition
 }
 
@@ -45,8 +45,8 @@ func genGoEnumeratedTypes(enums map[string]*ygen.EnumeratedYANGType) (map[string
 	for _, e := range enums {
 		// initialised to be UNSET, such that it is possible to determine that the enumerated value
 		// was not modified.
-		values := map[int64]string{
-			0: "UNSET",
+		values := map[int64]enumValue{
+			0: {Name: "UNSET", DescriptionLines: []string{"UNSET"}},
 		}
 
 		// origValues stores the original set of value names, these are not maintained to be
@@ -60,7 +60,15 @@ func genGoEnumeratedTypes(enums map[string]*ygen.EnumeratedYANGType) (map[string
 		switch e.Kind {
 		case ygen.IdentityType, ygen.SimpleEnumerationType, ygen.DerivedEnumerationType, ygen.UnionEnumerationType, ygen.DerivedUnionEnumerationType:
 			for _, v := range e.ValToYANGDetails {
-				values[int64(v.Value)+1] = safeGoEnumeratedValueName(v.Name)
+				var descLines []string
+				if d, ok := e.Flags[fmt.Sprintf("description_%s", v.Name)]; ok {
+					descLines = strings.Split(d, "\n")
+					v.Description = strings.ReplaceAll(d, "`", "'")
+				}
+				values[int64(v.Value)+1] = enumValue{
+					Name:             safeGoEnumeratedValueName(v.Name),
+					DescriptionLines: descLines,
+				}
 				origValues[int64(v.Value)+1] = v
 			}
 		default:

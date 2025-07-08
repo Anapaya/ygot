@@ -221,6 +221,11 @@ type yangFieldMap struct {
 	IsPtr bool
 }
 
+type enumValue struct {
+	Name             string
+	DescriptionLines []string
+}
+
 // generatedGoEnumeration is used to represent a Go enumerated value to be handed
 // to a template for output.
 type generatedGoEnumeration struct {
@@ -235,7 +240,7 @@ type generatedGoEnumeration struct {
 	// Values is a map of numeric index to string which represents the valus of the
 	// enumerated type. The numeric value may be explicitly assigned by the schema,
 	// or populated by goyang during the parsing of the module.
-	Values map[int64]string
+	Values map[int64]enumValue
 }
 
 // generatedLeafGetter is used to represent the parameters required to generate a
@@ -575,8 +580,12 @@ func (e E_{{ .EnumerationPrefix }}) String() string {
 {{ $enumName := .EnumerationPrefix -}}
 const (
 	{{- range $i, $val := .Values }}
-	// {{ $enumName }}_{{ $val }} corresponds to the value {{ $val }} of {{ $enumName }}
-	{{ $enumName }}_{{ $val }} E_{{ $enumName }} = {{ $i }}
+	// {{ $enumName }}_{{ $val.Name }} corresponds to the value {{ $val.Name }} of {{ $enumName }}
+	// DESCRIPTION:
+	{{- range $val.DescriptionLines }}
+	// {{ . }}
+	{{- end }}
+	{{ $enumName }}_{{ $val.Name }} E_{{ $enumName }} = {{ $i }}
 	{{- end }}
 )
 `)
@@ -672,6 +681,7 @@ var ΛEnum = map[string]map[int64]ygot.EnumDefinition{
 			{{- if ne $valDef.DefiningModule "" -}}
 				, DefiningModule: "{{ $valDef.DefiningModule }}"
 			{{- end -}}
+			, Description: `+"`{{ $valDef.Description }}`"+`,
 		},
 		{{- end }}
 	},

@@ -167,6 +167,8 @@ type EnumDefinition struct {
 	// ordering of the identityref name, starting with 0 to be consistent
 	// with goyang's enumeration numbering.
 	Value int
+	// Description is the description of the enumerated value.
+	Description string
 }
 
 // Annotation defines an interface that is implemented by optional metadata

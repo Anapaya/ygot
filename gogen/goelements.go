@@ -157,6 +157,14 @@ type GoLangMapper struct {
 	ygen.UnimplementedLangMapperExt
 }
 
+func (m *GoLangMapper) PopulateEnumFlags(eyt ygen.EnumeratedYANGType, yt *yang.YangType) map[string]string {
+	flags := map[string]string{}
+	for _, e := range yt.Base.Enum {
+		flags[fmt.Sprintf("description_%s", e.Name)] = e.Description.Name
+	}
+	return flags
+}
+
 // NewGoLangMapper creates a new GoLangMapper instance, initialised with the
 // default state required for code generation.
 func NewGoLangMapper(simpleUnions bool) *GoLangMapper {
