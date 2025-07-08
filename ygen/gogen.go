@@ -266,6 +266,11 @@ type yangFieldMap struct {
 	IsPtr bool
 }
 
+type enumValue struct {
+	Name string
+	DescriptionLines []string
+}
+
 // generatedGoEnumeration is used to represent a Go enumerated value to be handed
 // to a template for output.
 type generatedGoEnumeration struct {
@@ -280,7 +285,7 @@ type generatedGoEnumeration struct {
 	// Values is a map of numeric index to string which represents the valus of the
 	// enumerated type. The numeric value may be explicitly assigned by the schema,
 	// or populated by goyang during the parsing of the module.
-	Values map[int64]string
+	Values map[int64]enumValue
 }
 
 // generatedLeafGetter is used to represent the parameters required to generate a
@@ -600,8 +605,12 @@ func (e E_{{ .EnumerationPrefix }}) String() string {
 {{ $enumName := .EnumerationPrefix -}}
 const (
 	{{- range $i, $val := .Values }}
-	// {{ $enumName }}_{{ $val }} corresponds to the value {{ $val }} of {{ $enumName }}
-	{{ $enumName }}_{{ $val }} E_{{ $enumName }} = {{ $i }}
+	// {{ $enumName }}_{{ $val.Name }} corresponds to the value {{ $val.Name }} of {{ $enumName }}
+	// DESCRIPTION:
+	{{- range $val.DescriptionLines }}
+	// {{ . }}
+	{{- end }}
+	{{ $enumName }}_{{ $val.Name }} E_{{ $enumName }} = {{ $i }}
 	{{- end }}
 )
 `)
@@ -957,6 +966,7 @@ var ΛEnum = map[string]map[int64]ygot.EnumDefinition{
 			{{- if ne $valDef.DefiningModule "" -}}
 				, DefiningModule: "{{ $valDef.DefiningModule }}"
 			{{- end -}}
+			, Description: `+"`{{ $valDef.Description }}`"+`,
 		},
 		{{- end }}
 	},
@@ -2048,8 +2058,8 @@ func yangListFieldToGoType(listField *yang.Entry, listFieldName string, parent *
 func writeGoEnum(inputEnum *yangEnum) (goEnumCodeSnippet, error) {
 	// initialised to be UNSET, such that it is possible to determine that the enumerated value
 	// was not modified.
-	values := map[int64]string{
-		0: "UNSET",
+	values := map[int64]enumValue{
+		0: {Name:"UNSET", DescriptionLines: []string{"UNSET"}},
 	}
 
 	// origValues stores the original set of value names, these are not maintained to be
@@ -2074,20 +2084,42 @@ func writeGoEnum(inputEnum *yangEnum) (goEnumCodeSnippet, error) {
 		}
 		sort.Strings(valNames)
 
+		descriptions := map[string]string{}
+		for _, e := range inputEnum.entry.Type.Base.Enum {
+			descriptions[e.Name] = e.Description.Name
+		}
+
 		for i, v := range valNames {
-			values[int64(i)+1] = safeGoEnumeratedValueName(v)
+			description := descriptions[v]
+			values[int64(i)+1] = enumValue{
+				Name: safeGoEnumeratedValueName(v),
+				DescriptionLines: strings.Split(description, "\n"),
+			}
 			origValues[int64(i)+1] = ygot.EnumDefinition{
 				Name:           v,
 				DefiningModule: genutil.ParentModuleName(valLookup[v]),
+				Description:    strings.ReplaceAll(description, "`", "'"),
 			}
 		}
 	default:
 		// The remaining enumerated types are all represented as an Enum type within the
 		// Goyang entry construct. The values are accessed in a map keyed by an int64
 		// and with a value of the name of the enumerated value - retrieved via ValueMap().
+
+		descriptions := map[string]string{}
+		for _, e := range inputEnum.entry.Type.Base.Enum {
+			descriptions[e.Name] = e.Description.Name
+		}
 		for i, value := range inputEnum.entry.Type.Enum.ValueMap() {
-			values[i+1] = safeGoEnumeratedValueName(value)
-			origValues[i+1] = ygot.EnumDefinition{Name: value}
+			description := descriptions[value]
+			values[i+1] = enumValue{
+				Name: safeGoEnumeratedValueName(value),
+				DescriptionLines: strings.Split(description, "\n"),
+			}
+			origValues[i+1] = ygot.EnumDefinition{
+				Name:        value,
+				Description: strings.ReplaceAll(description, "`", "'"),
+			}
 		}
 	}
 
