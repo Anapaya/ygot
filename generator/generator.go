@@ -54,9 +54,11 @@ const (
 var (
 	generateGoStructs       = flag.Bool("generate_structs", true, "If true, then Go code for YANG path construction (schema/Go structs) will be generated.")
 	generatePathStructs     = flag.Bool("generate_path_structs", false, "If true, then Go code for YANG path construction (path structs) will be generated.")
+	generateJSONSchema      = flag.Bool("generate_schema", false, "If set to true, the YANG schema will be encoded as JSON and stored in the generated code artefact.")
 	ocStructsOutputFile     = flag.String("output_file", "", "The file that the generated Go code for manipulating YANG data (schema/Go structs) should be written to. Specify \"-\" for stdout.")
 	structsFileN            = flag.Int("structs_split_files_count", 0, "The number of files to split the generated schema structs into when output_dir is specified.")
 	ocPathStructsOutputFile = flag.String("path_structs_output_file", "", "The file that the generated Go code for YANG path construction (path structs) will be generated. If split_pathstructs_by_module=true, this file contains the fake root path struct. Specify \"-\" for stdout.")
+	ocJSONSchemaOutputFile  = flag.String("schema_output_file", "", "The file that the generated JSON schema should be written to. Specify \"-\" for stdout.")
 	pathStructsFileN        = flag.Int("path_structs_split_files_count", 0, "The number of files to split the generated path structs into when output_dir or split_pathstructs_by_module is specified for generating path structs")
 	outputDir               = flag.String("output_dir", "", "The directory that the generated Go code should be written to. This is common between schema structs and path structs. For path struct generation, if split_pathstructs_by_module=true, this directory is the base of the generated module packages.")
 	compressPaths           = flag.Bool("compress_paths", false, "If set to true, the schema's paths are compressed, according to OpenConfig YANG module conventions. Path structs generation currently only supports compressed paths.")
@@ -414,6 +416,24 @@ func main() {
 			}
 			if err := writeFiles(*outputDir, out); err != nil {
 				log.Exitf("Error while writing schema struct files: %v", err)
+			}
+		}
+
+		if *generateJSONSchema {
+			var outfh *os.File
+			switch *ocJSONSchemaOutputFile {
+			case "-":
+				// If "-" is the output file name, we output to os.Stdout, otherwise
+				// we write to the specified file.
+				outfh = os.Stdout
+			default:
+				// Assign the newly created filehandle to the outfh, and ensure
+				// that it is synced and closed before exit of main.
+				outfh = genutil.OpenFile(*ocJSONSchemaOutputFile)
+				defer genutil.SyncFile(outfh)
+			}
+			if _, err := outfh.Write(generatedGoCode.RawJSONSchema); err != nil {
+				log.Exitf("ERROR writing JSON schema to file: %v\n", err)
 			}
 		}
 	}
